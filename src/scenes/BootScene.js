@@ -17,153 +17,28 @@ export class BootScene extends Phaser.Scene {
     });
 
     this.load.json('routesData', './data/routes.json');
+
+    // 実写・高精細画像アセットを読み込み（差し替えだけで見た目が変わる構造）
+    this.load.image('bg_sky', './assets/img/bg_sky.jpg');
+    this.load.image('bus_rear', './assets/img/bus_rear.png');
+    this.load.image('bus_rear_brake', './assets/img/bus_rear_brake.png');
+    this.load.image('bldg_station', './assets/img/bldg_station.png');
+    this.load.image('bldg_mall', './assets/img/bldg_mall.png');
+    this.load.image('bldg_conv', './assets/img/bldg_conv.png');
+    this.load.image('bldg_house', './assets/img/bldg_house.png');
+    this.load.image('tree_real', './assets/img/tree_real.png');
+    this.load.image('pole_real', './assets/img/pole_real.png');
+    this.load.image('car_white', './assets/img/car_white.png');
+    this.load.image('car_blue', './assets/img/car_blue.png');
+    this.load.image('car_sports', './assets/img/car_sports.png');
+    this.load.image('car_police', './assets/img/car_police.png');
+    this.load.image('student_navy', './assets/img/student_navy.png');
+    this.load.image('student_gray', './assets/img/student_gray.png');
+    this.load.image('plane_real', './assets/img/plane_real.png');
   }
 
   create() {
-    this.createHighDetailFallbackTextures();
-    this.scene.start('TitleScene');
-  }
-
-  createHighDetailFallbackTextures() {
-    // 1. 実車（トヨタ・コースター白）に寄せたバス後ろ姿（通常＆ブレーキ点灯）
-    const drawBus = (key, braking) => {
-      const g = this.make.graphics({ x: 0, y: 0, add: false });
-      // 影
-      g.fillStyle(0x000000, 0.35);
-      g.fillEllipse(80, 126, 148, 22);
-      // タイヤ
-      g.fillStyle(0x222222, 1);
-      g.fillRoundedRect(14, 102, 24, 24, 4);
-      g.fillRoundedRect(122, 102, 24, 24, 4);
-      // 車体本体（白〜オフホワイト）
-      g.fillStyle(0xf8f9fa, 1);
-      g.fillRoundedRect(12, 8, 136, 106, 16);
-      g.lineStyle(3, 0x99a3a4, 1);
-      g.strokeRoundedRect(12, 8, 136, 106, 16);
-      // ルーフハイライト
-      g.fillStyle(0xffffff, 1);
-      g.fillRoundedRect(20, 12, 120, 10, 5);
-      // リアガラス（濃いスモーク＋座席ヘッドレスト透け）
-      g.fillStyle(0x1f2d3d, 1);
-      g.fillRoundedRect(22, 22, 116, 42, 8);
-      g.fillStyle(0x6e7f71, 0.6);
-      for (let i = 0; i < 4; i++) {
-        g.fillRoundedRect(32 + i * 26, 44, 18, 16, 4);
-      }
-      // ガラス反射
-      g.fillStyle(0xffffff, 0.15);
-      g.beginPath();
-      g.moveTo(26, 26); g.lineTo(70, 26); g.lineTo(48, 60); g.lineTo(26, 60);
-      g.closePath(); g.fillPath();
-      // 非常口ライン
-      g.lineStyle(1.5, 0xbdc3c7, 1);
-      g.strokeRect(54, 68, 52, 42);
-      // WG赤ロゴ＋緑ライン（フリーダイヤル風）
-      g.fillStyle(0x008C44, 1);
-      g.fillRect(36, 67, 14, 8);
-      g.fillStyle(0x333333, 1);
-      g.fillRect(54, 69, 68, 5);
-      // ナンバープレート（学校仕様）
-      g.fillStyle(0xffffff, 1);
-      g.fillRect(64, 86, 32, 16);
-      g.lineStyle(1.5, 0x008C44, 1);
-      g.strokeRect(64, 86, 32, 16);
-      // テールランプ＆ブレーキランプ
-      const lampColor = braking ? 0xff1744 : 0xc62828;
-      g.fillStyle(lampColor, 1);
-      g.fillRoundedRect(16, 86, 26, 16, 3);
-      g.fillRoundedRect(118, 86, 26, 16, 3);
-      if (braking) {
-        g.fillStyle(0xff5252, 0.5);
-        g.fillCircle(29, 94, 18);
-        g.fillCircle(131, 94, 18);
-        // ハイマウントストップランプ
-        g.fillStyle(0xff1744, 1);
-        g.fillRect(66, 15, 28, 5);
-      }
-      // バンパー
-      g.fillStyle(0xeceff1, 1);
-      g.fillRoundedRect(10, 104, 140, 12, 4);
-      g.generateTexture(key, 160, 138);
-      g.clear();
-    };
-    drawBus('bus_rear', false);
-    drawBus('bus_rear_brake', true);
-
-    // 2. 一般車（セダン）
-    const drawCar = (key, bodyColor, isPolice = false, isSports = false) => {
-      const g = this.make.graphics({ x: 0, y: 0, add: false });
-      g.fillStyle(0x000000, 0.35);
-      g.fillEllipse(50, 74, 92, 16);
-      // タイヤ
-      g.fillStyle(0x1a1a1a, 1);
-      g.fillRect(10, 56, 16, 16);
-      g.fillRect(74, 56, 16, 16);
-      // 下部ボディ
-      const h = isSports ? 28 : 34;
-      const yTop = isSports ? 34 : 28;
-      g.fillStyle(isPolice ? 0x111111 : bodyColor, 1);
-      g.fillRoundedRect(8, yTop, 84, h, 8);
-      // 上部キャビン
-      g.fillStyle(isPolice ? 0xffffff : bodyColor, 1);
-      g.fillRoundedRect(18, isSports ? 20 : 12, 64, 24, 8);
-      // 窓
-      g.fillStyle(0x263238, 1);
-      g.fillRoundedRect(23, isSports ? 23 : 16, 54, 16, 4);
-      // パトカーの赤色灯
-      if (isPolice) {
-        g.fillStyle(0xff1744, 1);
-        g.fillRoundedRect(38, 4, 24, 10, 3);
-      }
-      // テールランプ
-      g.fillStyle(0xe53935, 1);
-      g.fillRect(12, yTop + 10, 16, 8);
-      g.fillRect(72, yTop + 10, 16, 8);
-      g.generateTexture(key, 100, 84);
-      g.clear();
-    };
-    drawCar('car_sedan_white', 0xeceff1);
-    drawCar('car_sedan_blue', 0x1e88e5);
-    drawCar('car_sports_red', 0xe53935, false, true);
-    drawCar('car_police', 0xffffff, true, false);
-
-    // 3. 制服の生徒（β-Typeネイビー / α-Typeグレー）手を挙げている
-    const drawStudent = (key, blazerColor, tieColor) => {
-      const g = this.make.graphics({ x: 0, y: 0, add: false });
-      // 影
-      g.fillStyle(0x000000, 0.3);
-      g.fillEllipse(24, 76, 26, 8);
-      // 脚
-      g.fillStyle(0x37474f, 1);
-      g.fillRect(16, 52, 6, 22);
-      g.fillRect(26, 52, 6, 22);
-      // ブレザー
-      g.fillStyle(blazerColor, 1);
-      g.fillRoundedRect(13, 28, 22, 26, 5);
-      // 白シャツ＆ネクタイ/リボン
-      g.fillStyle(0xffffff, 1);
-      g.fillTriangle(20, 28, 28, 28, 24, 38);
-      g.fillStyle(tieColor, 1);
-      g.fillRect(22, 31, 4, 9);
-      // 挙げた手（右側）
-      g.lineStyle(5, blazerColor, 1);
-      g.beginPath(); g.moveTo(33, 32); g.lineTo(42, 12); g.strokePath();
-      g.fillStyle(0xffccbc, 1);
-      g.fillCircle(42, 10, 4);
-      // 頭と髪
-      g.fillStyle(0xffccbc, 1);
-      g.fillCircle(24, 18, 9);
-      g.fillStyle(0x212121, 1);
-      g.fillCircle(24, 14, 9);
-      g.fillStyle(0xffccbc, 1);
-      g.fillCircle(24, 19, 7);
-      g.generateTexture(key, 48, 82);
-      g.clear();
-    };
-    drawStudent('student_navy', 0x1a237e, 0x1e88e5);
-    drawStudent('student_gray', 0x455a64, 0x8e0000);
-
-    // 4. バス停標識
+    // バス停標識とご当地アイテムの補助テクスチャ
     const g = this.make.graphics({ x: 0, y: 0, add: false });
     g.fillStyle(0x455a64, 1);
     g.fillRect(22, 34, 6, 86);
@@ -176,18 +51,7 @@ export class BootScene extends Phaser.Scene {
     g.generateTexture('bus_stop', 50, 120);
     g.clear();
 
-    // 5. 街路樹
-    g.fillStyle(0x5d4037, 1);
-    g.fillRect(34, 70, 16, 48);
-    g.fillStyle(0x2e7d32, 1);
-    g.fillCircle(42, 48, 34);
-    g.fillStyle(0x4caf50, 1);
-    g.fillCircle(34, 38, 22);
-    g.generateTexture('tree', 84, 120);
-    g.clear();
-
-    // 6. ご当地アイテム（キラキラ枠）
-    g.fillStyle(0xffeb3b, 0.4);
+    g.fillStyle(0xffeb3b, 0.45);
     g.fillCircle(26, 26, 25);
     g.fillStyle(0xF7941D, 1);
     g.fillCircle(26, 26, 18);
@@ -195,5 +59,7 @@ export class BootScene extends Phaser.Scene {
     g.strokeCircle(26, 26, 18);
     g.generateTexture('local_item', 52, 52);
     g.clear();
+
+    this.scene.start('TitleScene');
   }
 }
