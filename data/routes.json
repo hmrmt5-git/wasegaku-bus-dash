@@ -8,10 +8,10 @@
       "description": "市街地カーブとバイパス直線！頭上を飛行機が飛ぶよ",
       "localItems": ["成田うなぎ", "富里スイカ"],
       "stops": [
-        { "name": "成田湯川駅", "km": 0, "scenery": "town", "voiceId": "stop_narita_yukawa" },
-        { "name": "成田駅西口", "km": 6.5, "scenery": "town", "voiceId": "stop_narita_west" },
-        { "name": "富里中央公園", "km": 14.2, "scenery": "airport", "voiceId": "stop_tomisato_park" },
-        { "name": "多古本校", "km": 24.7, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school" }
+        { "name": "成田湯川駅", "km": 0, "scenery": "town", "voiceId": "stop_narita_yukawa", "students": 0 },
+        { "name": "成田駅西口", "km": 6.5, "scenery": "town", "voiceId": "stop_narita_west", "students": 3 },
+        { "name": "富里中央公園", "km": 14.2, "scenery": "airport", "voiceId": "stop_tomisato_park", "students": 3 },
+        { "name": "多古本校", "km": 24.7, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school", "students": 0 }
       ]
     },
     {
@@ -22,12 +22,12 @@
       "description": "利根川沿いと電車並走！佐原の歴史ある街並みを走るよ",
       "localItems": ["香取さつまいも", "多古米おにぎり"],
       "stops": [
-        { "name": "笹川駅", "km": 0, "scenery": "river", "voiceId": "stop_sasagawa" },
-        { "name": "小見川駅", "km": 9.0, "scenery": "river", "voiceId": "stop_omigawa" },
-        { "name": "水郷駅", "km": 16.5, "scenery": "river", "voiceId": "stop_suigo" },
-        { "name": "佐原駅", "km": 23.0, "scenery": "town", "voiceId": "stop_sawara" },
-        { "name": "栗源消防署前", "km": 33.5, "scenery": "hills", "voiceId": "stop_kurimoto" },
-        { "name": "多古本校", "km": 40.9, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school" }
+        { "name": "笹川駅", "km": 0, "scenery": "river", "voiceId": "stop_sasagawa", "students": 0 },
+        { "name": "小見川駅", "km": 9.0, "scenery": "river", "voiceId": "stop_omigawa", "students": 2 },
+        { "name": "水郷駅", "km": 16.5, "scenery": "river", "voiceId": "stop_suigo", "students": 2 },
+        { "name": "佐原駅", "km": 23.0, "scenery": "town", "voiceId": "stop_sawara", "students": 3 },
+        { "name": "栗源消防署前", "km": 33.5, "scenery": "hills", "voiceId": "stop_kurimoto", "students": 2 },
+        { "name": "多古本校", "km": 40.9, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school", "students": 0 }
       ]
     },
     {
@@ -38,11 +38,11 @@
       "description": "田園の超ロングストレート！「道の駅 多古」が目印だよ",
       "localItems": ["多古米おにぎり"],
       "stops": [
-        { "name": "松尾駅", "km": 0, "scenery": "fields", "voiceId": "stop_matsuo" },
-        { "name": "横芝駅", "km": 6.8, "scenery": "fields", "voiceId": "stop_yokoshiba" },
-        { "name": "八日市場駅", "km": 15.2, "scenery": "town", "voiceId": "stop_yokaichiba" },
-        { "name": "道の駅 多古", "km": 22.5, "scenery": "fields", "voiceId": "stop_michinoeki_tako" },
-        { "name": "多古本校", "km": 27.2, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school" }
+        { "name": "松尾駅", "km": 0, "scenery": "fields", "voiceId": "stop_matsuo", "students": 0 },
+        { "name": "横芝駅", "km": 6.8, "scenery": "fields", "voiceId": "stop_yokoshiba", "students": 2 },
+        { "name": "八日市場駅", "km": 15.2, "scenery": "town", "voiceId": "stop_yokaichiba", "students": 3 },
+        { "name": "道の駅 多古", "km": 22.5, "scenery": "fields", "voiceId": "stop_michinoeki_tako", "students": 2 },
+        { "name": "多古本校", "km": 27.2, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school", "students": 0 }
       ]
     },
     {
@@ -53,11 +53,11 @@
       "description": "坂道と交差点が多いテクニカルコース！八街の畑を抜けるよ",
       "localItems": ["八街落花生", "富里スイカ"],
       "stops": [
-        { "name": "成東駅", "km": 0, "scenery": "town", "voiceId": "stop_naruto" },
-        { "name": "東金駅", "km": 10.5, "scenery": "town", "voiceId": "stop_togane" },
-        { "name": "八街駅", "km": 24.0, "scenery": "fields", "voiceId": "stop_yachimata" },
-        { "name": "三里塚記念公園", "km": 36.5, "scenery": "hills", "voiceId": "stop_sanrizuka" },
-        { "name": "多古本校", "km": 47.9, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school" }
+        { "name": "成東駅", "km": 0, "scenery": "town", "voiceId": "stop_naruto", "students": 0 },
+        { "name": "東金駅", "km": 10.5, "scenery": "town", "voiceId": "stop_togane", "students": 2 },
+        { "name": "八街駅", "km": 24.0, "scenery": "fields", "voiceId": "stop_yachimata", "students": 3 },
+        { "name": "三里塚記念公園", "km": 36.5, "scenery": "hills", "voiceId": "stop_sanrizuka", "students": 2 },
+        { "name": "多古本校", "km": 47.9, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school", "students": 0 }
       ]
     }
   ]

@@ -27,12 +27,11 @@ const config = {
   ]
 };
 
-// 選んだ設定を画面間で共有するための入れ物
 window.GAME_STATE = {
   routeId: 'narita',
-  timeOfDay: 'morning', // morning / noon / evening
-  difficulty: 'normal', // easy / normal / hard
-  players: 1,           // 1 / 2
+  timeOfDay: 'morning',
+  difficulty: 'normal',
+  players: 1,
   muted: false
 };
 

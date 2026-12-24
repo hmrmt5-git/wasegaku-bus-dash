@@ -8,7 +8,6 @@ export class ArrivalScene extends Phaser.Scene {
     this.add.rectangle(width / 2, height / 2, width, height, 0x87CEEB);
     this.add.rectangle(width / 2, height - 90, width, 180, 0xD7CCC8);
 
-    // 校舎の仮表示
     this.add.rectangle(width / 2, 230, 520, 180, 0xE6C39C).setStrokeStyle(4, 0x008C44);
     this.add.text(width / 2, 180, 'WG wasegaku high school', {
       fontSize: '26px', color: '#ffffff', backgroundColor: '#005a2b', padding: { x: 16, y: 6 }
