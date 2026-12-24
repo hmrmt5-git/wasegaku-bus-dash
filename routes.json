@@ -1,0 +1,64 @@
+{
+  "routes": [
+    {
+      "id": "narita",
+      "name": "成田・富里コース",
+      "color": "#F7941D",
+      "distanceKm": 24.7,
+      "description": "市街地カーブとバイパス直線！頭上を飛行機が飛ぶよ",
+      "localItems": ["成田うなぎ", "富里スイカ"],
+      "stops": [
+        { "name": "成田湯川駅", "km": 0, "scenery": "town", "voiceId": "stop_narita_yukawa" },
+        { "name": "成田駅西口", "km": 6.5, "scenery": "town", "voiceId": "stop_narita_west" },
+        { "name": "富里中央公園", "km": 14.2, "scenery": "airport", "voiceId": "stop_tomisato_park" },
+        { "name": "多古本校", "km": 24.7, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school" }
+      ]
+    },
+    {
+      "id": "sawara",
+      "name": "佐原・小見川コース",
+      "color": "#008C44",
+      "distanceKm": 40.9,
+      "description": "利根川沿いと電車並走！佐原の歴史ある街並みを走るよ",
+      "localItems": ["香取さつまいも", "多古米おにぎり"],
+      "stops": [
+        { "name": "笹川駅", "km": 0, "scenery": "river", "voiceId": "stop_sasagawa" },
+        { "name": "小見川駅", "km": 9.0, "scenery": "river", "voiceId": "stop_omigawa" },
+        { "name": "水郷駅", "km": 16.5, "scenery": "river", "voiceId": "stop_suigo" },
+        { "name": "佐原駅", "km": 23.0, "scenery": "town", "voiceId": "stop_sawara" },
+        { "name": "栗源消防署前", "km": 33.5, "scenery": "hills", "voiceId": "stop_kurimoto" },
+        { "name": "多古本校", "km": 40.9, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school" }
+      ]
+    },
+    {
+      "id": "yokaichiba",
+      "name": "八日市場・多古コース",
+      "color": "#1E88E5",
+      "distanceKm": 27.2,
+      "description": "田園の超ロングストレート！「道の駅 多古」が目印だよ",
+      "localItems": ["多古米おにぎり"],
+      "stops": [
+        { "name": "松尾駅", "km": 0, "scenery": "fields", "voiceId": "stop_matsuo" },
+        { "name": "横芝駅", "km": 6.8, "scenery": "fields", "voiceId": "stop_yokoshiba" },
+        { "name": "八日市場駅", "km": 15.2, "scenery": "town", "voiceId": "stop_yokaichiba" },
+        { "name": "道の駅 多古", "km": 22.5, "scenery": "fields", "voiceId": "stop_michinoeki_tako" },
+        { "name": "多古本校", "km": 27.2, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school" }
+      ]
+    },
+    {
+      "id": "togane",
+      "name": "東金・八街コース",
+      "color": "#8E24AA",
+      "distanceKm": 47.9,
+      "description": "坂道と交差点が多いテクニカルコース！八街の畑を抜けるよ",
+      "localItems": ["八街落花生", "富里スイカ"],
+      "stops": [
+        { "name": "成東駅", "km": 0, "scenery": "town", "voiceId": "stop_naruto" },
+        { "name": "東金駅", "km": 10.5, "scenery": "town", "voiceId": "stop_togane" },
+        { "name": "八街駅", "km": 24.0, "scenery": "fields", "voiceId": "stop_yachimata" },
+        { "name": "三里塚記念公園", "km": 36.5, "scenery": "hills", "voiceId": "stop_sanrizuka" },
+        { "name": "多古本校", "km": 47.9, "scenery": "school", "isGoal": true, "voiceId": "stop_tako_school" }
+      ]
+    }
+  ]
+}
