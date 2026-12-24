@@ -7,6 +7,8 @@
       "distanceKm": 24.7,
       "description": "市街地カーブとバイパス直線！頭上を飛行機が飛ぶよ",
       "localItems": ["成田うなぎ", "富里スイカ"],
+      "feature": "plane",
+      "mapPoints": [[0.15, 0.25], [0.32, 0.42], [0.55, 0.62], [0.85, 0.50]],
       "stops": [
         { "name": "成田湯川駅", "km": 0, "scenery": "town", "voiceId": "stop_narita_yukawa", "students": 0 },
         { "name": "成田駅西口", "km": 6.5, "scenery": "town", "voiceId": "stop_narita_west", "students": 3 },
@@ -21,6 +23,8 @@
       "distanceKm": 40.9,
       "description": "利根川沿いと電車並走！佐原の歴史ある街並みを走るよ",
       "localItems": ["香取さつまいも", "多古米おにぎり"],
+      "feature": "train",
+      "mapPoints": [[0.90, 0.15], [0.70, 0.20], [0.50, 0.22], [0.32, 0.28], [0.52, 0.55], [0.75, 0.80]],
       "stops": [
         { "name": "笹川駅", "km": 0, "scenery": "river", "voiceId": "stop_sasagawa", "students": 0 },
         { "name": "小見川駅", "km": 9.0, "scenery": "river", "voiceId": "stop_omigawa", "students": 2 },
@@ -37,6 +41,8 @@
       "distanceKm": 27.2,
       "description": "田園の超ロングストレート！「道の駅 多古」が目印だよ",
       "localItems": ["多古米おにぎり"],
+      "feature": "michinoeki",
+      "mapPoints": [[0.20, 0.85], [0.42, 0.78], [0.72, 0.68], [0.65, 0.42], [0.55, 0.22]],
       "stops": [
         { "name": "松尾駅", "km": 0, "scenery": "fields", "voiceId": "stop_matsuo", "students": 0 },
         { "name": "横芝駅", "km": 6.8, "scenery": "fields", "voiceId": "stop_yokoshiba", "students": 2 },
@@ -52,6 +58,8 @@
       "distanceKm": 47.9,
       "description": "坂道と交差点が多いテクニカルコース！八街の畑を抜けるよ",
       "localItems": ["八街落花生", "富里スイカ"],
+      "feature": "hills",
+      "mapPoints": [[0.30, 0.88], [0.15, 0.75], [0.22, 0.50], [0.55, 0.35], [0.85, 0.22]],
       "stops": [
         { "name": "成東駅", "km": 0, "scenery": "town", "voiceId": "stop_naruto", "students": 0 },
         { "name": "東金駅", "km": 10.5, "scenery": "town", "voiceId": "stop_togane", "students": 2 },

@@ -7,64 +7,98 @@ export class RaceScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const data = this.cache.json.get('routesData');
     this.route = data.routes.find(r => r.id === window.GAME_STATE.routeId) || data.routes[0];
+    this.timeOfDay = window.GAME_STATE.timeOfDay || 'morning';
+    this.difficulty = window.GAME_STATE.difficulty || 'normal';
+    this.isTwoPlayer = window.GAME_STATE.players === 2;
 
-    // 疑似3D道路パラメータ（実物比率に最適化）
     this.segLength = 200;
     this.roadWidth = 2200;
     this.cameraHeight = 1050;
     this.cameraDepth = 0.84;
-    this.drawDistance = 85;
-    this.totalSegments = 700;
+    this.drawDistance = 75;
+    this.totalSegments = Math.round(this.route.distanceKm * 26);
     this.trackLength = this.totalSegments * this.segLength;
 
-    // プレイヤー状態
-    this.position = 0;
-    this.playerX = -0.35; // 日本の左側通行
-    this.speed = 0;
-    this.maxSpeed = 95;
-    this.speedLimit = 60;
-    this.brakeHoldTime = 0;
     this.elapsedTime = 0;
-    this.score = 0;
-    this.safetyScore = 100;
-    this.passengers = 0;
-    this.totalStudents = this.route.stops.reduce((sum, s) => sum + (s.students || 0), 0);
-    this.boostGauge = 0;
-    this.boostActive = 0;
-    this.isBoarding = false;
-    this.boardingTimer = 0;
-    this.policeWarningTimer = 0;
-    this.announceTimer = 0;
-
     this.buildRoad();
     this.buildTraffic();
 
-    // 1. 空・遠景パノラマ背景（実写風画像）
-    this.skyBg = this.add.image(width / 2, 145, 'bg_sky').setDisplaySize(width + 120, 290).setDepth(0);
+    // プレイヤー配列（1Pのみ、または2P対戦）
+    this.players = [this.createPlayerState(0)];
+    if (this.isTwoPlayer) this.players.push(this.createPlayerState(1));
 
-    // 飛行機（成田空港エリア上空を飛ぶ）
-    this.plane = this.add.image(-120, 95, 'plane_real').setScale(0.75).setDepth(2);
+    // 画面描画レイヤー（1Pは全画面、2Pは上下2分割）
+    this.viewports = this.players.map((p, idx) => {
+      const vh = this.isTwoPlayer ? height / 2 : height;
+      const vy = idx * vh;
+      const skyKey = `bg_sky_${this.timeOfDay}`;
+      const sky = this.add.image(width / 2, vy + vh * 0.25, skyKey).setDisplaySize(width + 100, vh * 0.52).setDepth(0);
+      const roadG = this.add.graphics().setDepth(5);
+      const spriteLayer = this.add.container(0, 0).setDepth(10);
+      const busKey = this.timeOfDay === 'evening' ? 'bus_rear_evening' : 'bus_rear';
+      const bus = this.add.image(width / 2, vy + vh - (this.isTwoPlayer ? 42 : 76), busKey)
+        .setScale(this.isTwoPlayer ? 0.44 : 0.68).setDepth(20);
+      const labelLayer = this.add.container(0, 0).setDepth(25);
 
-    // 2. 道路＆地面レイヤー
-    this.roadGraphics = this.add.graphics().setDepth(5);
-    this.spriteLayer = this.add.container(0, 0).setDepth(10);
+      // HUD
+      const hudBg = this.add.rectangle(width / 2, vy + 22, width - 12, 38, 0x0d1b14, 0.82).setDepth(40);
+      const hudTxt = this.add.text(16, vy + 12, '', { fontSize: this.isTwoPlayer ? '14px' : '17px', color: '#ffffff', fontStyle: 'bold' }).setDepth(41);
+      const alertTxt = this.add.text(width / 2, vy + (this.isTwoPlayer ? 62 : 120), '', {
+        fontSize: this.isTwoPlayer ? '16px' : '22px', color: '#ffffff', fontStyle: 'bold',
+        backgroundColor: '#d32f2f', padding: { x: 12, y: 4 }
+      }).setOrigin(0.5).setDepth(44).setVisible(false);
 
-    // 3. 自車（バス：実物比率に合わせてサイズを適正化）
-    this.bus = this.add.image(width / 2, height - 74, 'bus_rear').setScale(0.68).setDepth(20);
+      // 特徴オブジェクト（飛行機 or 電車）
+      let featureObj = null;
+      if (this.route.feature === 'plane') {
+        featureObj = this.add.image(-100, vy + 55, 'plane_real').setScale(this.isTwoPlayer ? 0.5 : 0.75).setDepth(2);
+      } else if (this.route.feature === 'train') {
+        featureObj = this.add.image(-150, vy + vh * 0.46, 'train_real').setScale(this.isTwoPlayer ? 0.55 : 0.85).setDepth(3);
+      }
 
-    // 4. ラベル・吹き出しは必ずバスの手前（前面レイヤー）に表示！
-    this.labelLayer = this.add.container(0, 0).setDepth(32);
+      return { vy, vh, sky, roadG, spriteLayer, bus, labelLayer, hudBg, hudTxt, alertTxt, featureObj };
+    });
 
-    this.createHUD();
-    this.createGuideCard();
-    this.createAlertAndSubtitle();
+    if (this.isTwoPlayer) {
+      this.add.rectangle(width / 2, height / 2, width, 4, 0xffffff).setDepth(50);
+    }
 
+    // ミニマップ（右上）
+    this.minimapG = this.add.graphics().setDepth(46);
+
+    // 雨天エフェクト（むずかしい）
+    this.rainG = this.add.graphics().setDepth(38);
+
+    // キーボード入力
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,ENTER');
     this.touchState = { left: false, right: false, accel: false, brake: false, boost: false };
-    this.createTouchControls();
+    if (!this.isTwoPlayer) this.createTouchControls();
+  }
 
-    this.showSubtitle('実況：「成田湯川駅を出発！市街地を抜けて多古本校を目指しましょう！」', 3.5);
+  createPlayerState(idx) {
+    const totalStudents = this.route.stops.reduce((sum, s) => sum + (s.students || 0), 0);
+    return {
+      idx,
+      position: 0,
+      playerX: -0.35,
+      speed: 0,
+      brakeHoldTime: 0,
+      score: 0,
+      safetyScore: 100,
+      passengers: 0,
+      totalStudents,
+      boostGauge: 0,
+      boostActive: 0,
+      isBoarding: false,
+      boardingTimer: 0,
+      alertTimer: 0,
+      finished: false,
+      finishTime: 0,
+      boardedStops: new Set(),
+      collectedItems: new Set(),
+      violatedSignals: new Set()
+    };
   }
 
   buildRoad() {
@@ -76,66 +110,36 @@ export class RaceScene extends Phaser.Scene {
     for (let i = 0; i < this.totalSegments; i++) {
       let curve = 0;
       let hill = 0;
-      if (i > 45 && i < 110) curve = 1.5;
-      else if (i > 135 && i < 195) curve = -1.7;
-      else if (i > 260 && i < 340) { curve = 1.1; hill = Math.sin((i - 260) / 25) * 40; }
-      else if (i > 450 && i < 530) curve = -1.3;
-      else if (i > 560 && i < 630) hill = Math.sin((i - 560) / 22) * 55;
+      if (this.route.id === 'narita') {
+        if (i > 40 && i < 110) curve = 1.4;
+        else if (i > 140 && i < 200) curve = -1.6;
+        else if (i > 300 && i < 380) curve = 1.1;
+      } else if (this.route.id === 'sawara') {
+        if (i % 160 > 40 && i % 160 < 100) curve = 1.2;
+        if (i > this.totalSegments * 0.65) hill = Math.sin(i / 20) * 45;
+      } else if (this.route.id === 'yokaichiba') {
+        if (i > 200 && i < 260) curve = 0.8;
+      } else if (this.route.id === 'togane') {
+        curve = Math.sin(i / 35) * 1.8;
+        hill = Math.sin(i / 18) * 55;
+      }
 
-      // 沿道のリアルな建物・電柱・街路樹を区間ごとに配置
       const props = [];
-      if (i % 8 === 0) {
-        props.push({ key: 'pole_real', side: -1.25, scaleMult: 1.5 });
+      if (i % 7 === 0) {
+        props.push({ key: 'tree_real', side: -1.45, scaleMult: 1.25 });
+        props.push({ key: 'tree_real', side: 1.45, scaleMult: 1.25 });
       }
-      if (i < 240) {
-        // 市街地エリア（成田湯川〜成田駅西口）：駅舎・商業施設・コンビニ・住宅
-        if (i === 18) props.push({ key: 'bldg_station', side: -2.1, scaleMult: 2.2, label: '成田湯川駅' });
-        else if (i % 14 === 4) props.push({ key: 'bldg_conv', side: 2.0, scaleMult: 1.7 });
-        else if (i % 18 === 9) props.push({ key: 'bldg_house', side: -2.0, scaleMult: 1.8 });
-        else if (i % 22 === 12) props.push({ key: 'bldg_mall', side: 2.25, scaleMult: 2.3 });
-        else if (i % 7 === 0) props.push({ key: 'tree_real', side: 1.45, scaleMult: 1.25 });
-      } else if (i < 480) {
-        // バイパス＆富里エリア：大型商業施設・並木道・住宅
-        if (i === 310) props.push({ key: 'bldg_mall', side: 2.2, scaleMult: 2.4, label: '大型ショッピングモール' });
-        else if (i % 16 === 0) props.push({ key: 'bldg_conv', side: -2.0, scaleMult: 1.7 });
-        else if (i % 6 === 0) {
-          props.push({ key: 'tree_real', side: -1.48, scaleMult: 1.35 });
-          props.push({ key: 'tree_real', side: 1.48, scaleMult: 1.35 });
-        }
-      } else {
-        // 多古エリア：田園と森・民家
-        if (i % 15 === 5) props.push({ key: 'bldg_house', side: 2.1, scaleMult: 1.8 });
-        if (i % 5 === 0) {
-          props.push({ key: 'tree_real', side: -1.55, scaleMult: 1.4 });
-          props.push({ key: 'tree_real', side: 1.55, scaleMult: 1.4 });
-        }
+      if (i % 19 === 5) {
+        props.push({ key: 'bldg_house', side: i % 2 === 0 ? -2.0 : 2.0, scaleMult: 1.7 });
       }
 
-      this.segments.push({
-        index: i,
-        curve,
-        y: hill,
-        isStopZone: false,
-        stopIndex: -1,
-        hasCrosswalk: false,
-        signalIndex: -1,
-        props
-      });
+      this.segments.push({ index: i, curve, y: hill, isStopZone: false, stopIndex: -1, hasCrosswalk: false, signalIndex: -1, props });
     }
 
     const activeStops = this.route.stops.filter(s => s.students > 0);
     activeStops.forEach((st, idx) => {
-      const segIdx = Math.floor((st.km / this.route.distanceKm) * (this.totalSegments - 60)) + 20;
-      this.busStops.push({
-        name: st.name,
-        segIdx,
-        studentsCount: st.students,
-        boarded: false
-      });
-      // 駅前のバス停には駅舎を配置
-      if (st.name.includes('駅') && this.segments[segIdx]) {
-        this.segments[segIdx].props.push({ key: 'bldg_station', side: -2.2, scaleMult: 2.2, label: st.name });
-      }
+      const segIdx = Math.floor((st.km / this.route.distanceKm) * (this.totalSegments - 50)) + 20;
+      this.busStops.push({ name: st.name, segIdx, studentsCount: st.students });
       for (let k = -3; k <= 3; k++) {
         if (this.segments[segIdx + k]) {
           this.segments[segIdx + k].isStopZone = true;
@@ -144,108 +148,43 @@ export class RaceScene extends Phaser.Scene {
       }
     });
 
-    const signalSegs = [120, 290, 480, 610];
-    signalSegs.forEach((segIdx, idx) => {
-      this.signals.push({
-        segIdx,
-        state: idx % 2 === 0 ? 'green' : 'red',
-        timer: idx * 2.5,
-        violated: false
-      });
+    const sigCount = this.difficulty === 'easy' ? 2 : (this.difficulty === 'hard' ? 6 : 4);
+    for (let s = 1; s <= sigCount; s++) {
+      const segIdx = Math.floor((this.totalSegments / (sigCount + 1)) * s);
+      this.signals.push({ segIdx, state: s % 2 === 0 ? 'green' : 'red', timer: s * 2.2 });
       if (this.segments[segIdx]) {
         this.segments[segIdx].hasCrosswalk = true;
-        this.segments[segIdx].signalIndex = idx;
+        this.segments[segIdx].signalIndex = s - 1;
       }
-    });
+    }
 
-    const itemSegs = [95, 240, 410, 550];
-    const itemNames = this.route.localItems || ['成田うなぎ', '富里スイカ'];
-    itemSegs.forEach((segIdx, idx) => {
-      this.items.push({
-        segIdx,
-        x: idx % 2 === 0 ? -0.45 : -0.15,
-        name: itemNames[idx % itemNames.length],
-        collected: false
-      });
-    });
+    const itemNames = this.route.localItems || ['多古米おにぎり'];
+    for (let m = 1; m <= 4; m++) {
+      const segIdx = Math.floor((this.totalSegments / 5) * m);
+      this.items.push({ segIdx, x: m % 2 === 0 ? -0.42 : -0.15, name: itemNames[m % itemNames.length] });
+    }
   }
 
   buildTraffic() {
     this.cars = [];
+    const count = this.difficulty === 'easy' ? 8 : (this.difficulty === 'hard' ? 20 : 13);
     const types = ['car_white', 'car_blue', 'car_sports'];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < count; i++) {
       const isOncoming = i % 3 === 0;
       this.cars.push({
-        z: (40 + i * 45) * this.segLength,
+        z: (35 + i * Math.floor(this.totalSegments / count)) * this.segLength,
         x: isOncoming ? 0.45 : -0.45,
-        speed: isOncoming ? -42 : (32 + (i % 3) * 10),
+        speed: isOncoming ? -42 : (30 + (i % 3) * 10),
         spriteKey: types[i % types.length],
         isOncoming
       });
     }
   }
 
-  createHUD() {
-    const { width } = this.scale;
-    this.add.rectangle(width / 2, 30, width - 16, 50, 0x0d1b14, 0.82).setDepth(40).setStrokeStyle(2, 0x4FB848);
-    this.hudText = this.add.text(22, 18, '', {
-      fontSize: '18px', color: '#ffffff', fontStyle: 'bold'
-    }).setDepth(41);
-
-    this.add.circle(width - 175, 30, 19, 0xffffff).setStrokeStyle(4, 0xe53935).setDepth(41);
-    this.limitText = this.add.text(width - 175, 30, '60', {
-      fontSize: '15px', color: '#111111', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(42);
-
-    this.add.text(width - 140, 12, 'BOOST', { fontSize: '11px', color: '#FFFCD5', fontStyle: 'bold' }).setDepth(41);
-    this.add.rectangle(width - 80, 35, 110, 13, 0x333333).setDepth(41);
-    this.boostFill = this.add.rectangle(width - 134, 35, 2, 9, 0xF7941D).setOrigin(0, 0.5).setDepth(42);
-  }
-
-  createGuideCard() {
-    const { width } = this.scale;
-    this.guideContainer = this.add.container(width / 2, 96).setDepth(42).setVisible(false);
-    const bg = this.add.rectangle(0, 0, 520, 62, 0x005a2b, 0.92).setStrokeStyle(3, 0xFFFCD5);
-    this.guideTitle = this.add.text(0, -14, '', {
-      fontSize: '18px', color: '#FFFCD5', fontStyle: 'bold'
-    }).setOrigin(0.5);
-    this.guideAction = this.add.text(0, 13, '', {
-      fontSize: '16px', color: '#ffffff', fontStyle: 'bold'
-    }).setOrigin(0.5);
-    this.guideContainer.add([bg, this.guideTitle, this.guideAction]);
-  }
-
-  createAlertAndSubtitle() {
-    const { width, height } = this.scale;
-    this.alertText = this.add.text(width / 2, 168, '', {
-      fontSize: '24px', color: '#ffffff', fontStyle: 'bold',
-      backgroundColor: '#d32f2f', padding: { x: 18, y: 8 }
-    }).setOrigin(0.5).setDepth(44).setVisible(false);
-
-    this.subtitleBg = this.add.rectangle(width / 2, height - 136, 720, 34, 0x000000, 0.74).setDepth(42).setVisible(false);
-    this.subtitleText = this.add.text(width / 2, height - 136, '', {
-      fontSize: '16px', color: '#FFFCD5', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(43).setVisible(false);
-  }
-
-  showSubtitle(msg, sec = 3.0) {
-    this.subtitleText.setText(msg).setVisible(true);
-    this.subtitleBg.setVisible(true);
-    this.announceTimer = sec;
-  }
-
-  showAlert(msg, colorHex = '#d32f2f', sec = 2.0) {
-    this.alertText.setText(msg).setBackgroundColor(colorHex).setVisible(true);
-    this.policeWarningTimer = sec;
-  }
-
   createTouchControls() {
     const { width, height } = this.scale;
     const makeBtn = (x, y, w, h, label, key, color) => {
-      const btn = this.add.rectangle(x, y, w, h, color, 0.72)
-        .setStrokeStyle(3, 0xffffff)
-        .setInteractive()
-        .setDepth(48);
+      const btn = this.add.rectangle(x, y, w, h, color, 0.72).setStrokeStyle(3, 0xffffff).setInteractive().setDepth(48);
       this.add.text(x, y, label, { fontSize: '18px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(49);
       btn.on('pointerdown', () => { this.touchState[key] = true; });
       btn.on('pointerup', () => { this.touchState[key] = false; });
@@ -258,26 +197,14 @@ export class RaceScene extends Phaser.Scene {
     makeBtn(width - 62, height - 50, 86, 62, 'アクセル', 'accel', 0x008C44);
   }
 
+  showPlayerAlert(p, vp, msg, colorHex = '#d32f2f', sec = 1.8) {
+    vp.alertTxt.setText(msg).setBackgroundColor(colorHex).setVisible(true);
+    p.alertTimer = sec;
+  }
+
   update(time, delta) {
     const dt = Math.min(0.05, delta / 1000);
     this.elapsedTime += dt;
-
-    // 上空の飛行機アニメーション
-    this.plane.x += 45 * dt;
-    this.plane.y = 95 - (this.plane.x / 960) * 35;
-    if (this.plane.x > 1100) this.plane.x = -140;
-
-    if (this.announceTimer > 0) {
-      this.announceTimer -= dt;
-      if (this.announceTimer <= 0) {
-        this.subtitleText.setVisible(false);
-        this.subtitleBg.setVisible(false);
-      }
-    }
-    if (this.policeWarningTimer > 0) {
-      this.policeWarningTimer -= dt;
-      if (this.policeWarningTimer <= 0) this.alertText.setVisible(false);
-    }
 
     this.signals.forEach(sig => {
       sig.timer += dt;
@@ -285,209 +212,193 @@ export class RaceScene extends Phaser.Scene {
       sig.state = cycle < 6 ? 'green' : (cycle < 7.5 ? 'yellow' : 'red');
     });
 
-    if (this.isBoarding) {
-      this.speed = 0;
-      this.boardingTimer -= dt;
-      this.bus.setTexture('bus_rear_brake');
-      if (this.boardingTimer <= 0) {
-        this.isBoarding = false;
-        this.showSubtitle('解説：「全員乗りました！安全確認して出発しましょう！」', 2.5);
+    this.cars.forEach(car => {
+      car.z += car.speed * 18 * dt;
+      if (car.z > this.trackLength) car.z = 20 * this.segLength;
+      if (car.z < 0) car.z = this.trackLength - 20 * this.segLength;
+    });
+
+    this.players.forEach((p, idx) => {
+      const vp = this.viewports[idx];
+      if (vp.featureObj) {
+        vp.featureObj.x += (this.route.feature === 'plane' ? 50 : 95) * dt;
+        if (vp.featureObj.x > 1120) vp.featureObj.x = -160;
       }
-      this.renderWorld();
-      this.updateHUD();
-      return;
-    }
 
-    const accel = this.cursors.up.isDown || this.keys.W.isDown || this.touchState.accel;
-    const brake = this.cursors.down.isDown || this.keys.S.isDown || this.touchState.brake;
-    const left = this.cursors.left.isDown || this.keys.A.isDown || this.touchState.left;
-    const right = this.cursors.right.isDown || this.keys.D.isDown || this.touchState.right;
-    const boostKey = this.keys.SPACE.isDown || this.touchState.boost;
-
-    if (boostKey && this.boostGauge >= 100 && this.boostActive <= 0) {
-      this.boostActive = 3.0;
-      this.boostGauge = 0;
-      this.showSubtitle('実況：「安全運転ブースト発動！力強い加速です！」', 2.0);
-    }
-    if (this.boostActive > 0) this.boostActive -= dt;
-
-    const topSpeed = this.boostActive > 0 ? 115 : this.maxSpeed;
-    if (brake) {
-      this.bus.setTexture('bus_rear_brake');
-      if (this.speed > 1) {
-        this.speed = Math.max(0, this.speed - 75 * dt);
-        this.brakeHoldTime = 0;
-      } else {
-        this.speed = 0;
-        this.brakeHoldTime += dt;
-        if (this.brakeHoldTime > 0.55) this.speed = -18;
+      if (p.alertTimer > 0) {
+        p.alertTimer -= dt;
+        if (p.alertTimer <= 0) vp.alertTxt.setVisible(false);
       }
-    } else {
-      this.bus.setTexture('bus_rear');
-      this.brakeHoldTime = 0;
-      if (accel) {
-        this.speed = Math.min(topSpeed, this.speed + (this.boostActive > 0 ? 60 : 34) * dt);
-      } else {
-        if (this.speed > 0) this.speed = Math.max(0, this.speed - 14 * dt);
-        else if (this.speed < 0) this.speed = Math.min(0, this.speed + 30 * dt);
+
+      if (!p.finished) {
+        this.updatePlayer(p, vp, dt);
       }
-    }
+      this.renderViewport(p, vp);
+    });
 
-    const currentSegIdx = Math.floor(this.position / this.segLength);
-    const currentSeg = this.segments[Math.min(this.totalSegments - 1, Math.max(0, currentSegIdx))];
-    const steerSpeed = 1.35 * (Math.abs(this.speed) / 60);
-    if (left) this.playerX -= Math.max(0.4, steerSpeed) * dt;
-    if (right) this.playerX += Math.max(0.4, steerSpeed) * dt;
-    this.playerX -= (currentSeg.curve * 0.0022 * this.speed) * dt;
-    this.playerX = Phaser.Math.Clamp(this.playerX, -1.05, 1.05);
+    this.drawMinimap();
+    this.drawRain();
 
-    // パララックス：カーブに合わせて空の背景を少し横にずらす
-    this.skyBg.x = Phaser.Math.Clamp(this.skyBg.x - currentSeg.curve * this.speed * 0.008 * dt, 420, 540);
-
-    if (Math.abs(this.playerX) > 0.88 && this.speed > 25) {
-      this.speed -= 35 * dt;
-    }
-
-    if (this.speed > 15 && this.speed <= this.speedLimit + 5 && this.playerX < 0.05) {
-      this.boostGauge = Math.min(100, this.boostGauge + 8 * dt);
-    }
-
-    this.position = Math.max(0, this.position + this.speed * 18 * dt);
-
-    this.checkTrafficRules(dt, currentSegIdx);
-    this.checkBusStops(currentSegIdx);
-    this.checkItems(currentSegIdx);
-    this.updateTraffic(dt);
-
-    this.renderWorld();
-    this.updateHUD();
-
-    if (this.position >= this.trackLength - this.segLength * 5) {
-      const allBoardedBonus = (this.passengers >= this.totalStudents && this.totalStudents > 0) ? 1000 : 0;
+    if (this.players.every(p => p.finished)) {
+      const p1 = this.players[0];
+      const p2 = this.players[1];
       window.GAME_STATE.lastResult = {
         routeName: this.route.name,
-        timeSec: this.elapsedTime.toFixed(1),
-        passengers: this.passengers,
-        totalStudents: this.totalStudents,
-        safetyScore: Math.max(0, Math.round(this.safetyScore)),
-        score: this.score + allBoardedBonus
+        timeSec: p1.finishTime.toFixed(1),
+        passengers: p1.passengers,
+        totalStudents: p1.totalStudents,
+        safetyScore: Math.max(0, Math.round(p1.safetyScore)),
+        score: p1.score,
+        isTwoPlayer: this.isTwoPlayer,
+        p2TimeSec: p2 ? p2.finishTime.toFixed(1) : null,
+        p2Score: p2 ? p2.score : null
       };
       this.scene.start('ArrivalScene');
     }
   }
 
-  checkTrafficRules(dt, segIdx) {
-    if (this.speed > this.speedLimit + 15 && this.boostActive <= 0) {
-      this.safetyScore = Math.max(0, this.safetyScore - 8 * dt);
-      if (this.policeWarningTimer <= 0) {
-        this.showAlert('🚨 速度超過！パトカーが追尾中！ (-10点)', '#d32f2f', 2.2);
-        this.showSubtitle('実況：「おっとスピード出しすぎです！制限速度を守りましょう！」', 2.5);
-        this.safetyScore = Math.max(0, this.safetyScore - 10);
-      }
-    }
-    this.signals.forEach(sig => {
-      if (!sig.violated && segIdx >= sig.segIdx && segIdx <= sig.segIdx + 2) {
-        if (sig.state === 'red' && this.speed > 5) {
-          sig.violated = true;
-          this.safetyScore = Math.max(0, this.safetyScore - 20);
-          this.showAlert('🚨 赤信号無視！安全運転度 -20点', '#c62828', 2.5);
-          this.showSubtitle('実況：「ああっと赤信号に入ってしまいました！次は気をつけましょう！」', 2.8);
-        }
-      }
-    });
-  }
-
-  checkBusStops(segIdx) {
-    const nextStop = this.busStops.find(st => !st.boarded && st.segIdx >= segIdx - 6);
-    if (!nextStop) {
-      this.guideContainer.setVisible(false);
+  updatePlayer(p, vp, dt) {
+    if (p.isBoarding) {
+      p.speed = 0;
+      p.boardingTimer -= dt;
+      vp.bus.setTexture('bus_rear_brake');
+      if (p.boardingTimer <= 0) p.isBoarding = false;
       return;
     }
-    const diffSeg = nextStop.segIdx - segIdx;
-    if (diffSeg <= 45 && diffSeg >= -5) {
-      this.guideContainer.setVisible(true);
-      const distM = Math.max(0, Math.round(diffSeg * 8));
-      this.guideTitle.setText(`🚌 次のバス停：${nextStop.name}（あと ${distM}m ／ 生徒${nextStop.studentsCount}人）`);
 
-      if (Math.abs(diffSeg) <= 3) {
-        if (this.playerX <= 0.05) {
-          this.guideAction.setText('🟢 停車ゾーン内！ブレーキを長押しして完全停止しよう！');
-          if (Math.abs(this.speed) < 2) {
-            nextStop.boarded = true;
-            this.isBoarding = true;
-            this.boardingTimer = 1.8;
-            this.passengers += nextStop.studentsCount;
-            this.score += nextStop.studentsCount * 300;
-            this.guideContainer.setVisible(false);
-            this.showAlert(`✨ ピタリ停車！生徒${nextStop.studentsCount}人が乗車 (+${nextStop.studentsCount * 300}点)`, '#008C44', 2.2);
-            this.showSubtitle(`解説：「${nextStop.name}でピタリ停車！お見事です！」`, 2.5);
-          }
-        } else {
-          this.guideAction.setText('⬅ 左車線（バス停側）へ寄って止まろう！');
-        }
-      } else if (diffSeg > 3) {
-        this.guideAction.setText(`現在 ${Math.round(this.speed)}km/h → 左車線に寄ってスピードを落とそう`);
+    let accel, brake, left, right, boostKey;
+    if (!this.isTwoPlayer) {
+      accel = this.cursors.up.isDown || this.keys.W.isDown || this.touchState.accel;
+      brake = this.cursors.down.isDown || this.keys.S.isDown || this.touchState.brake;
+      left = this.cursors.left.isDown || this.keys.A.isDown || this.touchState.left;
+      right = this.cursors.right.isDown || this.keys.D.isDown || this.touchState.right;
+      boostKey = this.keys.SPACE.isDown || this.touchState.boost;
+    } else if (p.idx === 0) {
+      accel = this.keys.W.isDown; brake = this.keys.S.isDown;
+      left = this.keys.A.isDown; right = this.keys.D.isDown;
+      boostKey = this.keys.SPACE.isDown;
+    } else {
+      accel = this.cursors.up.isDown; brake = this.cursors.down.isDown;
+      left = this.cursors.left.isDown; right = this.cursors.right.isDown;
+      boostKey = this.keys.ENTER.isDown;
+    }
+
+    if (boostKey && p.boostGauge >= 100 && p.boostActive <= 0) {
+      p.boostActive = 3.0;
+      p.boostGauge = 0;
+      this.showPlayerAlert(p, vp, '🔥 安全運転ブースト発動！', '#F7941D', 1.6);
+    }
+    if (p.boostActive > 0) p.boostActive -= dt;
+
+    const topSpeed = p.boostActive > 0 ? 115 : 95;
+    const brakePower = this.difficulty === 'hard' ? 52 : 75; // 雨天は制動距離が伸びる
+    if (brake) {
+      vp.bus.setTexture('bus_rear_brake');
+      if (p.speed > 1) {
+        p.speed = Math.max(0, p.speed - brakePower * dt);
+        p.brakeHoldTime = 0;
       } else {
-        this.guideAction.setText('⚠ 少し通り過ぎた！ブレーキ長押しでバックできるよ');
+        p.speed = 0;
+        p.brakeHoldTime += dt;
+        if (p.brakeHoldTime > 0.5) p.speed = -18;
       }
     } else {
-      this.guideContainer.setVisible(false);
+      vp.bus.setTexture(this.timeOfDay === 'evening' ? 'bus_rear_evening' : 'bus_rear');
+      p.brakeHoldTime = 0;
+      if (accel) p.speed = Math.min(topSpeed, p.speed + (p.boostActive > 0 ? 60 : 36) * dt);
+      else if (p.speed > 0) p.speed = Math.max(0, p.speed - 14 * dt);
+      else if (p.speed < 0) p.speed = Math.min(0, p.speed + 30 * dt);
+    }
+
+    const segIdx = Math.floor(p.position / this.segLength);
+    const seg = this.segments[Math.min(this.totalSegments - 1, Math.max(0, segIdx))];
+    const slip = this.difficulty === 'hard' ? 1.35 : 1.0;
+    const steer = 1.3 * (Math.abs(p.speed) / 60);
+    if (left) p.playerX -= Math.max(0.4, steer) * dt;
+    if (right) p.playerX += Math.max(0.4, steer) * dt;
+    p.playerX -= (seg.curve * 0.0022 * slip * p.speed) * dt;
+    p.playerX = Phaser.Math.Clamp(p.playerX, -1.05, 1.05);
+
+    if (Math.abs(p.playerX) > 0.88 && p.speed > 25) p.speed -= 35 * dt;
+    if (p.speed > 15 && p.speed <= 65 && p.playerX < 0.05) p.boostGauge = Math.min(100, p.boostGauge + 8 * dt);
+
+    p.position = Math.max(0, p.position + p.speed * 18 * dt);
+
+    // 速度超過
+    if (p.speed > 75 && p.boostActive <= 0) {
+      p.safetyScore = Math.max(0, p.safetyScore - 8 * dt);
+      if (p.alertTimer <= 0) {
+        p.safetyScore = Math.max(0, p.safetyScore - 10);
+        this.showPlayerAlert(p, vp, '🚨 速度超過！ (-10点)', '#d32f2f', 1.8);
+      }
+    }
+
+    // 信号無視
+    this.signals.forEach((sig, sIdx) => {
+      if (!p.violatedSignals.has(sIdx) && segIdx >= sig.segIdx && segIdx <= sig.segIdx + 2 && sig.state === 'red' && p.speed > 5) {
+        p.violatedSignals.add(sIdx);
+        p.safetyScore = Math.max(0, p.safetyScore - 20);
+        this.showPlayerAlert(p, vp, '🚨 赤信号無視！ (-20点)', '#c62828', 2.0);
+      }
+    });
+
+    // バス停停車
+    this.busStops.forEach((st, stIdx) => {
+      if (!p.boardedStops.has(stIdx) && Math.abs(st.segIdx - segIdx) <= 3 && p.playerX <= 0.08 && Math.abs(p.speed) < 2) {
+        p.boardedStops.add(stIdx);
+        p.isBoarding = true;
+        p.boardingTimer = 1.4;
+        p.passengers += st.studentsCount;
+        p.score += st.studentsCount * 300;
+        this.showPlayerAlert(p, vp, `✨ ${st.name} 乗車完了！ (+${st.studentsCount * 300}点)`, '#008C44', 1.8);
+      }
+    });
+
+    // ご当地アイテム
+    this.items.forEach((item, iIdx) => {
+      if (!p.collectedItems.has(iIdx) && Math.abs(item.segIdx - segIdx) <= 2 && Math.abs(p.playerX - item.x) < 0.35) {
+        p.collectedItems.add(iIdx);
+        p.score += 800;
+        p.boostGauge = Math.min(100, p.boostGauge + 40);
+        this.showPlayerAlert(p, vp, `🎁 ${item.name} ゲット！ +800点`, '#F7941D', 1.6);
+      }
+    });
+
+    // 車両衝突
+    this.cars.forEach(car => {
+      if (Math.abs(car.z - p.position) < 220 && Math.abs(car.x - p.playerX) < 0.34) {
+        p.speed = car.isOncoming ? 0 : Math.max(0, p.speed * 0.4);
+        p.safetyScore = Math.max(0, p.safetyScore - (car.isOncoming ? 25 : 10));
+        this.showPlayerAlert(p, vp, car.isOncoming ? '💥 正面衝突！ (-25点)' : '💥 接触！ (-10点)', '#b71c1c', 1.8);
+        car.z += car.isOncoming ? -450 : 350;
+      }
+    });
+
+    if (p.position >= this.trackLength - this.segLength * 5) {
+      p.finished = true;
+      p.finishTime = this.elapsedTime;
+      if (p.passengers >= p.totalStudents && p.totalStudents > 0) p.score += 1000;
+      this.showPlayerAlert(p, vp, '🎉 ゴール！', '#008C44', 3.0);
     }
   }
 
-  checkItems(segIdx) {
-    this.items.forEach(item => {
-      if (!item.collected && Math.abs(item.segIdx - segIdx) <= 2 && Math.abs(this.playerX - item.x) < 0.35) {
-        item.collected = true;
-        this.score += 800;
-        this.boostGauge = Math.min(100, this.boostGauge + 40);
-        this.showAlert(`🎁 ${item.name} ゲット！ +800点＆ブースト回復`, '#F7941D', 2.0);
-      }
-    });
-  }
+  renderViewport(p, vp) {
+    const { width } = this.scale;
+    const { vy, vh, roadG, spriteLayer, labelLayer } = vp;
+    const horizonY = vy + vh * 0.48;
+    roadG.clear();
+    spriteLayer.removeAll(true);
+    labelLayer.removeAll(true);
 
-  updateTraffic(dt) {
-    this.cars.forEach(car => {
-      const distToPlayer = car.z - this.position;
-      if (this.isBoarding && !car.isOncoming && distToPlayer < 0 && distToPlayer > -600) return;
+    const groundBase = this.timeOfDay === 'evening' ? 0x384d34 : 0x4c7c48;
+    roadG.fillStyle(groundBase, 1);
+    roadG.fillRect(0, horizonY, width, vh * 0.52);
 
-      car.z += car.speed * 18 * dt;
-      if (car.z > this.trackLength) car.z = 20 * this.segLength;
-      if (car.z < 0) car.z = this.trackLength - 20 * this.segLength;
-
-      if (Math.abs(car.z - this.position) < 220 && Math.abs(car.x - this.playerX) < 0.34) {
-        if (car.isOncoming) {
-          this.speed = 0;
-          this.safetyScore = Math.max(0, this.safetyScore - 25);
-          this.showAlert('💥 対向車と正面衝突！左車線を走ろう！ (-25点)', '#b71c1c', 2.5);
-          car.z -= 500;
-        } else {
-          this.speed = Math.max(0, this.speed * 0.4);
-          this.safetyScore = Math.max(0, this.safetyScore - 10);
-          this.showAlert('💥 前の車に接触！車間距離をとろう (-10点)', '#e65100', 1.8);
-          car.z += 350;
-        }
-      }
-    });
-  }
-
-  renderWorld() {
-    const { width, height } = this.scale;
-    const gRoad = this.roadGraphics;
-    gRoad.clear();
-    this.spriteLayer.removeAll(true);
-    this.labelLayer.removeAll(true);
-
-    // 地面ベース（落ち着いた自然なアスファルト周辺色・草地色）
-    gRoad.fillStyle(0x4c7c48, 1);
-    gRoad.fillRect(0, height * 0.5, width, height * 0.5);
-
-    const baseIdx = Math.floor(this.position / this.segLength);
-    const basePercent = (this.position % this.segLength) / this.segLength;
+    const baseIdx = Math.floor(p.position / this.segLength);
+    const basePercent = (p.position % this.segLength) / this.segLength;
     let x = 0;
     let dx = -(this.segments[baseIdx]?.curve || 0) * basePercent;
-    let maxY = height;
-
+    let maxY = vy + vh;
     const projected = [];
 
     for (let n = 0; n < this.drawDistance; n++) {
@@ -500,181 +411,154 @@ export class RaceScene extends Phaser.Scene {
 
       const scale1 = this.cameraDepth / (z1 / 1000);
       const scale2 = this.cameraDepth / (z2 / 1000);
+      const yScale = this.isTwoPlayer ? 0.13 : 0.25;
 
-      const x1 = width / 2 + scale1 * (-this.playerX * this.roadWidth - x) * 0.25;
-      const x2 = width / 2 + scale2 * (-this.playerX * this.roadWidth - (x + dx)) * 0.25;
-
-      const y1 = height * 0.5 + scale1 * (this.cameraHeight - seg.y) * 0.25;
-      const y2 = height * 0.5 + scale2 * (this.cameraHeight - (this.segments[idx + 1]?.y || seg.y)) * 0.25;
-
+      const x1 = width / 2 + scale1 * (-p.playerX * this.roadWidth - x) * 0.25;
+      const x2 = width / 2 + scale2 * (-p.playerX * this.roadWidth - (x + dx)) * 0.25;
+      const y1 = horizonY + scale1 * (this.cameraHeight - seg.y) * yScale;
+      const y2 = horizonY + scale2 * (this.cameraHeight - (this.segments[idx + 1]?.y || seg.y)) * yScale;
       const w1 = scale1 * this.roadWidth * 0.25;
       const w2 = scale2 * this.roadWidth * 0.25;
 
-      x += dx;
-      dx += seg.curve;
-
+      x += dx; dx += seg.curve;
       if (y1 <= y2 || y2 >= maxY) continue;
       maxY = y2;
 
-      // 隙間ゼロで描画するため y1 を +1.5px 重ねる
-      const y1Pad = y1 + 1.5;
+      const y1Pad = Math.min(vy + vh, y1 + 1.5);
       const isLight = Math.floor(idx / 3) % 2 === 0;
+      const gCol = this.timeOfDay === 'evening' ? (isLight ? 0x455a3e : 0x3b4d35) : (isLight ? 0x558b4e : 0x4b7d44);
+      roadG.fillStyle(gCol, 1);
+      roadG.fillRect(0, y2, width, y1Pad - y2);
 
-      // 地面（市街地は落ち着いたグレー、郊外は自然な草地）
-      const groundCol = idx < 240 ? (isLight ? 0x6d7570 : 0x626a65) : (isLight ? 0x558b4e : 0x4b7d44);
-      gRoad.fillStyle(groundCol, 1);
-      gRoad.fillRect(0, y2, width, y1Pad - y2);
+      let rCol = isLight ? 0x44494e : 0x3c4146;
+      if (seg.isStopZone) rCol = Math.floor(this.elapsedTime * 5) % 2 === 0 ? 0x00b248 : 0x007a33;
+      roadG.fillStyle(rCol, 1);
+      this.drawPoly(roadG, x1 - w1, y1Pad, x1 + w1, y1Pad, x2 + w2, y2, x2 - w2, y2);
 
-      // 歩道・縁石
-      gRoad.fillStyle(isLight ? 0xbdbdbd : 0xa8a8a8, 1);
-      this.drawPoly(gRoad, x1 - w1 * 1.22, y1Pad, x1 + w1 * 1.22, y1Pad, x2 + w2 * 1.22, y2, x2 - w2 * 1.22, y2);
-
-      // アスファルト本体（リアルな濃いグレー）
-      let roadColor = isLight ? 0x44494e : 0x3c4146;
-      if (seg.isStopZone) {
-        const blink = Math.floor(this.elapsedTime * 5) % 2 === 0;
-        roadColor = blink ? 0x00b248 : 0x007a33;
-      }
-      gRoad.fillStyle(roadColor, 1);
-      this.drawPoly(gRoad, x1 - w1, y1Pad, x1 + w1, y1Pad, x2 + w2, y2, x2 - w2, y2);
-
-      // 路側帯の白線
-      gRoad.fillStyle(0xeeeeee, 0.9);
-      this.drawPoly(gRoad, x1 - w1 * 0.96, y1Pad, x1 - w1 * 0.92, y1Pad, x2 - w2 * 0.92, y2, x2 - w2 * 0.96, y2);
-      this.drawPoly(gRoad, x1 + w1 * 0.92, y1Pad, x1 + w1 * 0.96, y1Pad, x2 + w2 * 0.96, y2, x2 + w2 * 0.92, y2);
-
-      // 中央線（オレンジ・黄色）
       if (isLight) {
-        gRoad.fillStyle(0xffca28, 1);
-        this.drawPoly(gRoad, x1 - w1 * 0.025, y1Pad, x1 + w1 * 0.025, y1Pad, x2 + w2 * 0.025, y2, x2 - w2 * 0.025, y2);
+        roadG.fillStyle(0xffca28, 1);
+        this.drawPoly(roadG, x1 - w1 * 0.025, y1Pad, x1 + w1 * 0.025, y1Pad, x2 + w2 * 0.025, y2, x2 - w2 * 0.025, y2);
       }
-
-      // 横断歩道（路面に平らに描画）
       if (seg.hasCrosswalk) {
-        gRoad.fillStyle(0xffffff, 0.92);
+        roadG.fillStyle(0xffffff, 0.9);
         for (let s = -0.8; s <= 0.7; s += 0.3) {
-          this.drawPoly(
-            gRoad,
-            x1 + w1 * s, y1Pad,
-            x1 + w1 * (s + 0.16), y1Pad,
-            x2 + w2 * (s + 0.16), y2,
-            x2 + w2 * s, y2
-          );
+          this.drawPoly(roadG, x1 + w1 * s, y1Pad, x1 + w1 * (s + 0.16), y1Pad, x2 + w2 * (s + 0.16), y2, x2 + w2 * s, y2);
         }
       }
-
       projected.push({ idx, seg, x1, y1, w1, scale1 });
     }
 
-    // 奥から手前へスプライトを描画（実物と同じ比率に大幅拡大！）
+    const mult = this.isTwoPlayer ? 0.55 : 0.9;
     for (let i = projected.length - 1; i >= 0; i--) {
-      const p = projected[i];
-      // バスの大きさに合わせたリアルな基準スケール（従来の約3倍）
-      const baseScale = Phaser.Math.Clamp(p.scale1 * 0.95, 0.08, 2.8);
+      const pr = projected[i];
+      const sc = Phaser.Math.Clamp(pr.scale1 * mult, 0.06, 2.2);
 
-      // 沿道の建物・電柱・街路樹
-      p.seg.props.forEach(pr => {
-        const px = p.x1 + p.w1 * pr.side;
-        const img = this.add.image(px, p.y1, pr.key).setOrigin(0.5, 1).setScale(baseScale * pr.scaleMult);
-        this.spriteLayer.add(img);
-        if (pr.label && baseScale > 0.35) {
-          const lx = Phaser.Math.Clamp(px, 100, width - 100);
-          const ly = Math.max(70, p.y1 - 160 * baseScale);
-          const lbl = this.add.text(lx, ly, pr.label, {
-            fontSize: '14px', color: '#ffffff', fontStyle: 'bold',
-            backgroundColor: '#1e3a5f', padding: { x: 8, y: 3 }
-          }).setOrigin(0.5);
-          this.labelLayer.add(lbl);
-        }
+      pr.seg.props.forEach(o => {
+        const img = this.add.image(pr.x1 + pr.w1 * o.side, pr.y1, o.key).setOrigin(0.5, 1).setScale(sc * o.scaleMult);
+        spriteLayer.add(img);
       });
 
-      // バス停＆待つ生徒（バスの高さの約6〜7割の自然な身長！）
-      if (p.seg.isStopZone && p.seg.stopIndex >= 0) {
-        const stop = this.busStops[p.seg.stopIndex];
-        if (stop.segIdx === p.idx) {
-          const sx = p.x1 - p.w1 * 1.12;
-          const sign = this.add.image(sx, p.y1, 'bus_stop').setOrigin(0.5, 1).setScale(baseScale * 0.85);
-          this.spriteLayer.add(sign);
-
-          if (!stop.boarded) {
-            for (let k = 0; k < stop.studentsCount; k++) {
-              const stKey = k % 2 === 0 ? 'student_navy' : 'student_gray';
-              const stImg = this.add.image(sx - (k + 1) * 32 * baseScale, p.y1, stKey)
-                .setOrigin(0.5, 1).setScale(baseScale * 0.72);
-              this.spriteLayer.add(stImg);
+      if (pr.seg.isStopZone && pr.seg.stopIndex >= 0) {
+        const st = this.busStops[pr.seg.stopIndex];
+        if (st.segIdx === pr.idx) {
+          const sx = pr.x1 - pr.w1 * 1.12;
+          spriteLayer.add(this.add.image(sx, pr.y1, 'bus_stop').setOrigin(0.5, 1).setScale(sc * 0.85));
+          if (!p.boardedStops.has(pr.seg.stopIndex)) {
+            for (let k = 0; k < st.studentsCount; k++) {
+              spriteLayer.add(this.add.image(sx - (k + 1) * 28 * sc, pr.y1, k % 2 === 0 ? 'student_navy' : 'student_gray').setOrigin(0.5, 1).setScale(sc * 0.72));
             }
-            if (baseScale > 0.3) {
-              const lx = Phaser.Math.Clamp(p.x1 - p.w1 * 0.45, 130, width - 130);
-              const ly = Math.max(135, p.y1 - 115 * baseScale);
-              const lbl = this.add.text(lx, ly, `▼ ${stop.name}（ここで止まる！）`, {
-                fontSize: '16px', color: '#ffffff', fontStyle: 'bold',
-                backgroundColor: '#008C44', padding: { x: 10, y: 5 }
+            if (sc > 0.25) {
+              const lbl = this.add.text(Phaser.Math.Clamp(pr.x1 - pr.w1 * 0.4, 120, width - 120), Math.max(vy + 50, pr.y1 - 95 * sc), `▼ ${st.name}（ここで止まる！）`, {
+                fontSize: '14px', color: '#ffffff', fontStyle: 'bold', backgroundColor: '#008C44', padding: { x: 6, y: 3 }
               }).setOrigin(0.5);
-              this.labelLayer.add(lbl);
+              labelLayer.add(lbl);
             }
           }
         }
       }
 
-      // 信号機
-      if (p.seg.signalIndex >= 0) {
-        const sig = this.signals[p.seg.signalIndex];
-        const sigColor = sig.state === 'green' ? 0x00e676 : (sig.state === 'yellow' ? 0xffeb3b : 0xff1744);
-        const pole = this.add.rectangle(p.x1 + p.w1 * 1.12, p.y1 - 90 * baseScale, 10 * baseScale, 180 * baseScale, 0x37474f);
-        const box = this.add.rectangle(p.x1 + p.w1 * 0.78, p.y1 - 165 * baseScale, 72 * baseScale, 30 * baseScale, 0x263238);
-        const lamp = this.add.circle(p.x1 + p.w1 * 0.78, p.y1 - 165 * baseScale, 11 * baseScale, sigColor);
-        this.spriteLayer.add([pole, box, lamp]);
+      if (pr.seg.signalIndex >= 0) {
+        const sig = this.signals[pr.seg.signalIndex];
+        const col = sig.state === 'green' ? 0x00e676 : (sig.state === 'yellow' ? 0xffeb3b : 0xff1744);
+        spriteLayer.add([
+          this.add.rectangle(pr.x1 + pr.w1 * 1.12, pr.y1 - 80 * sc, 8 * sc, 160 * sc, 0x37474f),
+          this.add.circle(pr.x1 + pr.w1 * 0.8, pr.y1 - 145 * sc, 11 * sc, col)
+        ]);
       }
 
-      // ご当地アイテム
-      this.items.forEach(item => {
-        if (!item.collected && item.segIdx === p.idx) {
-          const ix = p.x1 + p.w1 * item.x;
-          const img = this.add.image(ix, p.y1 - 24 * baseScale, 'local_item').setScale(baseScale * 0.75);
-          this.spriteLayer.add(img);
-          if (baseScale > 0.28) {
-            const lx = Phaser.Math.Clamp(ix, 90, width - 90);
-            const lbl = this.add.text(lx, p.y1 - 68 * baseScale, `★${item.name}`, {
-              fontSize: '15px', color: '#222222', fontStyle: 'bold',
-              backgroundColor: '#FFFCD5', padding: { x: 8, y: 3 }
-            }).setOrigin(0.5);
-            this.labelLayer.add(lbl);
+      this.items.forEach((item, iIdx) => {
+        if (!p.collectedItems.has(iIdx) && item.segIdx === pr.idx) {
+          const ix = pr.x1 + pr.w1 * item.x;
+          spriteLayer.add(this.add.image(ix, pr.y1 - 20 * sc, 'local_item').setScale(sc * 0.7));
+          if (sc > 0.25) {
+            labelLayer.add(this.add.text(Phaser.Math.Clamp(ix, 80, width - 80), pr.y1 - 56 * sc, `★${item.name}`, {
+              fontSize: '13px', color: '#222222', fontStyle: 'bold', backgroundColor: '#FFFCD5', padding: { x: 5, y: 2 }
+            }).setOrigin(0.5));
           }
         }
       });
 
-      // 他の車両（バスより一回り小さい自然な実車比率！）
       this.cars.forEach(car => {
-        const carSegIdx = Math.floor(car.z / this.segLength);
-        if (carSegIdx === p.idx) {
-          const cx = p.x1 + p.w1 * car.x;
-          const cImg = this.add.image(cx, p.y1, car.spriteKey).setOrigin(0.5, 1).setScale(baseScale * 0.82);
-          this.spriteLayer.add(cImg);
+        if (Math.floor(car.z / this.segLength) === pr.idx) {
+          spriteLayer.add(this.add.image(pr.x1 + pr.w1 * car.x, pr.y1, car.spriteKey).setOrigin(0.5, 1).setScale(sc * 0.85));
         }
       });
+    }
+
+    const progress = Math.min(1, p.position / this.trackLength);
+    const remainKm = Math.max(0, this.route.distanceKm * (1 - progress)).toFixed(1);
+    const tag = this.isTwoPlayer ? `[${p.idx + 1}P] ` : '';
+    vp.hudTxt.setText(`${tag}速度: ${Math.round(p.speed)}km/h ｜ 残り: ${remainKm}km ｜ 乗車: ${p.passengers}/${p.totalStudents}人 ｜ BOOST: ${Math.round(p.boostGauge)}%`);
+  }
+
+  drawMinimap() {
+    const g = this.minimapG;
+    g.clear();
+    const mx = 835, my = 58, mw = 110, mh = 110;
+    g.fillStyle(0x000000, 0.55);
+    g.fillRoundedRect(mx, my, mw, mh, 10);
+    g.lineStyle(2, 0xffffff, 0.7);
+    g.strokeRoundedRect(mx, my, mw, mh, 10);
+
+    const pts = this.route.mapPoints || [[0.15, 0.8], [0.85, 0.2]];
+    const routeCol = parseInt(this.route.color.replace('#', ''), 16);
+    g.lineStyle(4, routeCol, 1);
+    g.beginPath();
+    pts.forEach((pt, idx) => {
+      const px = mx + 12 + pt[0] * (mw - 24);
+      const py = my + 12 + pt[1] * (mh - 24);
+      if (idx === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    });
+    g.strokePath();
+
+    // 各プレイヤーの現在地ドット
+    this.players.forEach((p, idx) => {
+      const prog = Math.min(0.999, p.position / this.trackLength);
+      const segF = prog * (pts.length - 1);
+      const i0 = Math.floor(segF);
+      const i1 = Math.min(pts.length - 1, i0 + 1);
+      const t = segF - i0;
+      const px = mx + 12 + (pts[i0][0] + (pts[i1][0] - pts[i0][0]) * t) * (mw - 24);
+      const py = my + 12 + (pts[i0][1] + (pts[i1][1] - pts[i0][1]) * t) * (mh - 24);
+      g.fillStyle(idx === 0 ? 0xffeb3b : 0x00e5ff, 1);
+      g.fillCircle(px, py, 5);
+    });
+  }
+
+  drawRain() {
+    const g = this.rainG;
+    g.clear();
+    if (this.difficulty !== 'hard') return;
+    g.lineStyle(1.5, 0xcceeff, 0.45);
+    for (let i = 0; i < 45; i++) {
+      const rx = (Math.random() * 960);
+      const ry = (Math.random() * 540);
+      g.lineBetween(rx, ry, rx - 8, ry + 22);
     }
   }
 
   drawPoly(g, x1, y1, x2, y2, x3, y3, x4, y4) {
-    g.beginPath();
-    g.moveTo(x1, y1);
-    g.lineTo(x2, y2);
-    g.lineTo(x3, y3);
-    g.lineTo(x4, y4);
-    g.closePath();
-    g.fillPath();
-  }
-
-  updateHUD() {
-    const progress = Math.min(1, this.position / this.trackLength);
-    const currentKm = progress * this.route.distanceKm;
-    const remainKm = Math.max(0, this.route.distanceKm - currentKm).toFixed(1);
-    const nextStop = this.route.stops.find(s => s.km > currentKm) || this.route.stops[this.route.stops.length - 1];
-
-    const speedDisp = this.speed < 0 ? `バック ${Math.abs(Math.round(this.speed))}` : Math.round(this.speed);
-    this.hudText.setText(
-      `速度: ${speedDisp}km/h ｜ 残り: ${remainKm}km ｜ 次: ${nextStop.name} ｜ 乗車: ${this.passengers}/${this.totalStudents}人`
-    );
-    this.boostFill.width = Math.max(2, (this.boostGauge / 100) * 106);
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.lineTo(x4, y4); g.closePath(); g.fillPath();
   }
 }

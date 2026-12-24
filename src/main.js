@@ -11,7 +11,7 @@ const config = {
   parent: 'game-container',
   width: 960,
   height: 540,
-  backgroundColor: '#87CEEB',
+  backgroundColor: '#1a2a22',
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH
@@ -29,9 +29,9 @@ const config = {
 
 window.GAME_STATE = {
   routeId: 'narita',
-  timeOfDay: 'morning',
-  difficulty: 'normal',
-  players: 1,
+  timeOfDay: 'morning', // morning / noon / evening
+  difficulty: 'normal', // easy / normal / hard
+  players: 1,           // 1 / 2
   muted: false
 };
 
