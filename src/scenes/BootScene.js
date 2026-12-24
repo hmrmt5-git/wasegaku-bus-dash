@@ -20,6 +20,10 @@ export class BootScene extends Phaser.Scene {
     this.load.image('bg_sky_morning', './assets/img/bg_sky_morning.jpg');
     this.load.image('bg_sky_noon', './assets/img/bg_sky_noon.jpg');
     this.load.image('bg_sky_evening', './assets/img/bg_sky_evening.jpg');
+    this.load.image('bg_sky_real', './assets/img/bg_sky_real.jpg');
+    this.load.image('title_bg', './assets/img/title_bg.jpg');
+    this.load.image('arrival_school', './assets/img/arrival_school.jpg');
+    this.load.image('wg_logo', './assets/img/wg_logo.png');
   }
 
   create() {

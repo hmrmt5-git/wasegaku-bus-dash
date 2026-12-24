@@ -31,7 +31,7 @@ export class RaceScene extends Phaser.Scene {
     this.viewports = this.players.map((p, idx) => {
       const vh = this.isTwoPlayer ? height / 2 : height;
       const vy = idx * vh;
-      const skyKey = `bg_sky_${this.timeOfDay}`;
+      const skyKey = this.timeOfDay === 'evening' ? 'bg_sky_evening' : 'bg_sky_real';
       const sky = this.add.image(width / 2, vy + vh * 0.25, skyKey).setDisplaySize(width + 100, vh * 0.52).setDepth(0);
       const roadG = this.add.graphics().setDepth(5);
       const spriteLayer = this.add.container(0, 0).setDepth(10);

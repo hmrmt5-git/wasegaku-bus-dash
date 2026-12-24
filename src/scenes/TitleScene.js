@@ -5,24 +5,24 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     const { width, height } = this.scale;
-    this.add.image(width / 2, 150, 'bg_sky_morning').setDisplaySize(width, 300);
-    this.add.rectangle(width / 2, 420, width, 240, 0x4FB848);
+    // 実物の多古本校＆スクールバス写真を背景に使用
+    this.add.image(width / 2, height / 2, 'title_bg').setDisplaySize(width, height);
+    this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.25);
 
-    this.add.text(width / 2, 90, 'わせがく高等学校 多古本校', {
-      fontSize: '22px', color: '#005a2b', fontStyle: 'bold', backgroundColor: '#FFFCD5', padding: { x: 14, y: 6 }
+    this.add.image(width / 2 - 195, 76, 'wg_logo').setScale(0.42);
+    this.add.text(width / 2 + 20, 76, 'わせがく高等学校 多古本校', {
+      fontSize: '24px', color: '#005a2b', fontStyle: 'bold', backgroundColor: '#FFFCD5', padding: { x: 14, y: 6 }
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 160, 'わせがくバス・ダッシュ！', {
+    this.add.text(width / 2, 150, 'わせがくバス・ダッシュ！', {
       fontSize: '48px', color: '#ffffff', fontStyle: 'bold', stroke: '#008C44', strokeThickness: 8
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 215, '〜多古本校 爆走チャレンジ〜', {
+    this.add.text(width / 2, 205, '〜多古本校 爆走チャレンジ〜', {
       fontSize: '24px', color: '#FFFCD5', fontStyle: 'bold', stroke: '#005a2b', strokeThickness: 5
     }).setOrigin(0.5);
 
-    this.add.image(width / 2, 320, 'bus_rear').setScale(0.95);
-
-    const startBtn = this.add.rectangle(width / 2, 435, 290, 64, 0xF7941D)
+    const startBtn = this.add.rectangle(width / 2, 435, 300, 64, 0xF7941D)
       .setStrokeStyle(4, 0xffffff)
       .setInteractive({ useHandCursor: true });
 
@@ -39,10 +39,6 @@ export class TitleScene extends Phaser.Scene {
       fontSize: '18px', color: '#ffffff', fontStyle: 'bold'
     }).setOrigin(0.5);
     helpBtn.on('pointerdown', () => this.showHowToPlay());
-
-    this.add.text(16, height - 26, 'フェーズ3：全4ルート・朝昼夕・難易度・2人対戦・ミニマップ実装版', {
-      fontSize: '14px', color: '#ffffff'
-    });
   }
 
   showHowToPlay() {
